@@ -1,8 +1,27 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Kanban, FolderKanban, CheckCircle2, Clock, Plus, LayoutGrid } from 'lucide-react';
+
+type ApiStatus = 'checking' | 'connected' | 'disconnected';
+
+const API_HEALTH_URL = new URL(
+  '/health',
+  process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:8000/api/v1',
+).toString();
+
+const API_STATUS_STYLES: Record<ApiStatus, { backgroundColor: string; borderColor: string; color: string }> = {
+  checking: { backgroundColor: '#0f172a', borderColor: '#334155', color: '#94a3b8' },
+  connected: { backgroundColor: '#022c22', borderColor: '#065f46', color: '#34d399' },
+  disconnected: { backgroundColor: '#450a0a', borderColor: '#991b1b', color: '#f87171' },
+};
+
+const API_STATUS_DOT_COLORS: Record<ApiStatus, string> = {
+  checking: '#94a3b8',
+  connected: '#34d399',
+  disconnected: '#f87171',
+};
 
 export default function FullstackDashboard() {
   const [tasks, setTasks] = useState([
@@ -12,6 +31,7 @@ export default function FullstackDashboard() {
   ]);
 
   const [newTaskTitle, setNewTaskTitle] = useState('');
+  const [apiStatus, setApiStatus] = useState<ApiStatus>('checking');
 
   function addTask(e: React.FormEvent) {
     e.preventDefault();
@@ -19,6 +39,36 @@ export default function FullstackDashboard() {
     setTasks([...tasks, { id: String(Date.now()), title: newTaskTitle, status: 'TODO', project: 'Frontend App' }]);
     setNewTaskTitle('');
   }
+
+  useEffect(() => {
+    let isActive = true;
+
+    async function checkBackendStatus() {
+      try {
+        const response = await fetch(API_HEALTH_URL);
+        if (!response.ok) {
+          if (isActive) setApiStatus('disconnected');
+          return;
+        }
+
+        const data: { status?: string } = await response.json();
+        if (isActive) {
+          setApiStatus(data.status === 'ok' ? 'connected' : 'disconnected');
+        }
+      } catch (error) {
+        console.error('Error checking backend status:', error);
+        if (isActive) setApiStatus('disconnected');
+      }
+    }
+
+    checkBackendStatus();
+    const intervalId = window.setInterval(checkBackendStatus, 5000);
+
+    return () => {
+      isActive = false;
+      window.clearInterval(intervalId);
+    };
+  }, []);
 
   return (
     <div className="min-h-screen bg-slate-950 flex flex-col">
@@ -111,6 +161,46 @@ export default function FullstackDashboard() {
           </div>
         </div>
       </main>
+
+      <footer
+        style={{
+          display: 'flex',
+          justifyContent: 'center',
+          padding: '16px 24px',
+          borderTop: '1px solid #1e293b',
+        }}
+      >
+        <div
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: '8px',
+            border: `1px solid ${API_STATUS_STYLES[apiStatus].borderColor}`,
+            borderRadius: '9999px',
+            padding: '4px 12px',
+            fontSize: '14px',
+            fontWeight: 500,
+            backgroundColor: API_STATUS_STYLES[apiStatus].backgroundColor,
+            color: API_STATUS_STYLES[apiStatus].color,
+          }}
+          role="status"
+          aria-live="polite"
+        >
+          <span
+            style={{
+              width: '8px',
+              height: '8px',
+              borderRadius: '50%',
+              backgroundColor: API_STATUS_DOT_COLORS[apiStatus],
+            }}
+          />
+          {apiStatus === 'connected'
+            ? 'API Connected'
+            : apiStatus === 'disconnected'
+              ? 'API Disconnected'
+              : 'Checking API...'}
+        </div>
+      </footer>
     </div>
   );
 }
