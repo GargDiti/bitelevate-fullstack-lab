@@ -21,3 +21,19 @@ __pycache__/
 .idea/
 .DS_Store
 Thumbs.db
+
+# Dependencies
+node_modules/
+**/node_modules/
+
+# Next.js build
+.next/
+**/.next/
+
+# Environment
+.env
+.env.local
+.env.*.local
+
+# Logs
+*.log
