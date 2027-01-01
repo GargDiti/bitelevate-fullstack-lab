@@ -15,9 +15,11 @@ class WorkspaceResponse(BaseModel):
     created_at: datetime
 
 class ProjectCreate(BaseModel):
-    name: str
+    name: Optional[str] = None
+    project_name: Optional[str] = None
     description: Optional[str] = None
-    workspace_id: str
+    workspace_id: Optional[str] = None
+    client_name: Optional[str] = None
 
 class ProjectResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
@@ -26,6 +28,7 @@ class ProjectResponse(BaseModel):
     description: Optional[str]
     workspace_id: str
     created_at: datetime
+    client_name: Optional[str] = None
 
 class TaskCreate(BaseModel):
     title: str

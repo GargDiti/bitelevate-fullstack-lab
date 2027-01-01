@@ -5,7 +5,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker, Session
 from typing import List
 
-from app.models import Base, Workspace, Project, Task, TaskStatus
+from app.models import Base, Workspace, Project, Task, TaskStatus, generate_uuid
 from app.schemas import WorkspaceCreate, WorkspaceResponse, ProjectCreate, ProjectResponse, TaskCreate, TaskUpdate, TaskResponse
 
 DATABASE_URL = os.getenv("DATABASE_URL", "sqlite:///./sprintpulse.db")
@@ -53,7 +53,24 @@ def list_workspaces(db: Session = Depends(get_db)):
 # Projects
 @app.post("/api/v1/projects", response_model=ProjectResponse)
 def create_project(proj: ProjectCreate, db: Session = Depends(get_db)):
-    project = Project(name=proj.name, description=proj.description, workspace_id=proj.workspace_id)
+    project_name = proj.project_name or proj.name
+    if not project_name or not project_name.strip():
+        raise HTTPException(status_code=422, detail="project_name is required")
+
+    workspace_id = proj.workspace_id
+    if workspace_id is None:
+        if not proj.client_name or not proj.client_name.strip():
+            raise HTTPException(status_code=422, detail="client_name is required when workspace_id is omitted")
+
+        workspace = Workspace(
+            name=proj.client_name.strip(),
+            slug=f"client-{generate_uuid()}",
+        )
+        db.add(workspace)
+        db.flush()
+        workspace_id = workspace.id
+
+    project = Project(name=project_name.strip(), description=proj.description, workspace_id=workspace_id)
     db.add(project)
     db.commit()
     db.refresh(project)

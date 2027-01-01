@@ -3,13 +3,16 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Kanban, FolderKanban, CheckCircle2, Clock, Plus, LayoutGrid } from 'lucide-react';
+import CreateProjectModal, { type ProjectSummary } from '@/components/CreateProjectModal';
 
 type ApiStatus = 'checking' | 'connected' | 'disconnected';
 
+const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:8000/api/v1';
 const API_HEALTH_URL = new URL(
   '/health',
-  process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:8000/api/v1',
+  API_BASE_URL,
 ).toString();
+const PROJECTS_API_URL = `${API_BASE_URL.replace(/\/$/, '')}/projects`;
 
 const API_STATUS_STYLES: Record<ApiStatus, { backgroundColor: string; borderColor: string; color: string }> = {
   checking: { backgroundColor: '#0f172a', borderColor: '#334155', color: '#94a3b8' },
@@ -24,6 +27,10 @@ const API_STATUS_DOT_COLORS: Record<ApiStatus, string> = {
 };
 
 export default function FullstackDashboard() {
+  const [projects, setProjects] = useState<ProjectSummary[]>([]);
+  const [isLoadingProjects, setIsLoadingProjects] = useState(true);
+  const [projectsError, setProjectsError] = useState('');
+  const [isCreateProjectModalOpen, setIsCreateProjectModalOpen] = useState(false);
   const [tasks, setTasks] = useState([
     { id: '1', title: 'Implement JWT Auth Endpoint', status: 'DONE', project: 'Backend API' },
     { id: '2', title: 'Design Kanban Task Board UI', status: 'IN_PROGRESS', project: 'Frontend App' },
@@ -32,6 +39,34 @@ export default function FullstackDashboard() {
 
   const [newTaskTitle, setNewTaskTitle] = useState('');
   const [apiStatus, setApiStatus] = useState<ApiStatus>('checking');
+
+  useEffect(() => {
+    let isActive = true;
+
+    async function loadProjects() {
+      try {
+        const response = await fetch(PROJECTS_API_URL);
+        if (!response.ok) {
+          throw new Error(`Unable to load projects (${response.status}).`);
+        }
+
+        const projectList: ProjectSummary[] = await response.json();
+        if (isActive) setProjects(projectList);
+      } catch (error) {
+        console.error('Error loading projects:', error);
+        if (isActive) {
+          setProjectsError(error instanceof Error ? error.message : 'Unable to load projects.');
+        }
+      } finally {
+        if (isActive) setIsLoadingProjects(false);
+      }
+    }
+
+    loadProjects();
+    return () => {
+      isActive = false;
+    };
+  }, []);
 
   function addTask(e: React.FormEvent) {
     e.preventDefault();
@@ -87,12 +122,45 @@ export default function FullstackDashboard() {
       </header>
 
       <main className="flex-1 p-6 max-w-7xl w-full mx-auto space-y-6">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h2 className="text-2xl font-bold text-slate-100">Project Tasks & Kanban Board</h2>
+            <h2 className="text-2xl font-bold text-slate-100">Projects & Kanban Board</h2>
             <p className="text-sm text-slate-400">Fullstack integration connecting Next.js frontend to FastAPI backend.</p>
           </div>
+          <button
+            type="button"
+            onClick={() => setIsCreateProjectModalOpen(true)}
+            className="inline-flex items-center justify-center gap-2 rounded-lg bg-purple-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-purple-500"
+          >
+            <Plus className="h-4 w-4" />
+            Add Project
+          </button>
         </div>
+
+        <section className="rounded-xl border border-slate-800 bg-slate-900 p-4 sm:p-5" aria-labelledby="projects-heading">
+          <div className="mb-4 flex items-center gap-2 border-b border-slate-800 pb-3">
+            <FolderKanban className="h-5 w-5 text-purple-400" />
+            <h3 id="projects-heading" className="font-semibold text-slate-200">Projects</h3>
+            <span className="text-xs text-slate-500">({projects.length})</span>
+          </div>
+
+          {isLoadingProjects ? (
+            <p className="text-sm text-slate-400" role="status">Loading projects…</p>
+          ) : projectsError ? (
+            <p className="text-sm text-red-400" role="alert">{projectsError}</p>
+          ) : projects.length === 0 ? (
+            <p className="text-sm text-slate-400">No projects yet. Add a project to get started.</p>
+          ) : (
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {projects.map((project) => (
+                <article key={project.id} className="rounded-lg border border-slate-800 bg-slate-950 p-4">
+                  <h4 className="font-medium text-slate-100">{project.name}</h4>
+                  <p className="mt-1 text-sm text-slate-400">{project.client_name ?? 'No client specified'}</p>
+                </article>
+              ))}
+            </div>
+          )}
+        </section>
 
         <form onSubmit={addTask} className="flex gap-3 bg-slate-900 border border-slate-800 p-4 rounded-xl">
           <input
@@ -201,6 +269,15 @@ export default function FullstackDashboard() {
               : 'Checking API...'}
         </div>
       </footer>
+
+      <CreateProjectModal
+        isOpen={isCreateProjectModalOpen}
+        onClose={() => setIsCreateProjectModalOpen(false)}
+        onProjectCreated={(project) => {
+          setProjectsError('');
+          setProjects((currentProjects) => [project, ...currentProjects]);
+        }}
+      />
     </div>
   );
 }

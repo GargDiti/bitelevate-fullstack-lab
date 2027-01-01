@@ -36,6 +36,10 @@ class Project(Base):
     workspace = relationship("Workspace", back_populates="projects")
     tasks = relationship("Task", back_populates="project", cascade="all, delete-orphan")
 
+    @property
+    def client_name(self):
+        return self.workspace.name if self.workspace else None
+
 class Task(Base):
     __tablename__ = "tasks"
 

@@ -37,3 +37,18 @@ def test_workspace_project_task_flow():
     up_res = client.patch(f"/api/v1/tasks/{task_id}", json={"status": "IN_PROGRESS"})
     assert up_res.status_code == 200
     assert up_res.json()["status"] == "IN_PROGRESS"
+
+def test_create_project_with_project_and_client_names():
+    response = client.post("/api/v1/projects", json={
+        "project_name": "Test Project 2026",
+        "client_name": "ABC Technologies"
+    })
+
+    assert response.status_code == 200
+    project = response.json()
+    assert project["id"]
+    assert project["name"] == "Test Project 2026"
+    assert project["client_name"] == "ABC Technologies"
+
+    project_list = client.get("/api/v1/projects").json()
+    assert any(saved_project["id"] == project["id"] for saved_project in project_list)
